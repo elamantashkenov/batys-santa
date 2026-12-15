@@ -506,12 +506,21 @@ async function adminPanel(){
  ${orph.length?`<p class="err">Имена в списке участников без анкеты: ${orph.map(o=>`${esc(o.n)} <button class="link orph" data-id="${esc(o.id)}">убрать</button>`).join(', ')}</p>`:''}
  <div class="list">${regs.map(r=>`<div class="item"><div><b>${esc(r.n)}</b>${dup.has(norm(r.n))?' <span class="err">повтор</span>':''}<small>${esc(r.w)}</small></div>${drawn?'':`<button data-id="${esc(r.id)}">Убрать</button>`}</div>`).join('')||'<span class="mute">Пока ни одной анкеты.</span>'}</div>
  <h3 style="margin-top:24px">Жеребьёвка</h3><p class="mute">${drawn?`Проведена для ${S.pack.people.length} участников. Все уже могут открыть конверты.`:regs.length<CFG.total?`Ждём ещё ${CFG.total-regs.length}. Для теста можно провести жеребьёвку уже с 3 участниками.`:'Все анкеты собраны. Можно проводить!'}</p>
- <div class="row">${drawn?'<button class="alt" id="aReset">Сбросить жеребьёвку</button>':`<button id="aDraw"${regs.length<3||dup.size?' disabled':''}>Провести жеребьёвку</button>`}<button class="alt" id="aOut">Выйти</button></div>`;
+ <div class="row">${drawn?'<button class="alt" id="aReset">Сбросить жеребьёвку</button>':`<button id="aDraw"${regs.length<3||dup.size?' disabled':''}>Провести жеребьёвку</button>`}<button class="alt" id="aOut">Выйти</button></div>
+ <h3 style="margin-top:28px">Перед запуском</h3><p class="mute">Удаляет все анкеты, жеребьёвку, общий чат и стену поздравлений. Дата и место останутся.</p><div class="row"><button class="alt" id="aWipe" style="color:#b3122b">Очистить все данные</button></div><p class="hint" id="aWipeSt"></p>`;
  $('#aSave').onclick=async()=>{try{await setDoc('/config/main',{date:$('#sD').value,place:$('#sP').value.trim(),at:Date.now()},'admin');await loadPublic();toast('Сохранено')}catch(e){netErr(e)}};
  el.querySelectorAll('.item button').forEach(b=>b.onclick=async()=>{const r=regs.find(x=>x.id===b.dataset.id);if(!(await ask('Убрать анкету?',(r?r.n:'')+' пропадёт из списка.')))return;try{await delDoc('/regs/'+b.dataset.id,'admin');await delDoc('/names/'+b.dataset.id,'admin');adminPanel()}catch(e){netErr(e)}});
  el.querySelectorAll('.orph').forEach(b=>b.onclick=async()=>{try{await delDoc('/names/'+b.dataset.id,'admin');await loadPublic();adminPanel()}catch(e){netErr(e)}});
  if(drawn)$('#aReset').onclick=async()=>{if(!(await ask('Сбросить жеребьёвку?','Конверты перестанут открываться, а запись снова откроется. Анкеты останутся.')))return;try{await delDoc('/pack/main','admin');store.set('bb-env',null);location.reload()}catch(e){netErr(e)}};
  else $('#aDraw').onclick=draw;
+ $('#aWipe').onclick=async()=>{if(!(await ask('Удалить все данные?','Все анкеты, жеребьёвка, общий чат и пожелания удалятся навсегда. Это нельзя отменить.')))return;
+  const st=$('#aWipeSt'),b=$('#aWipe');b.disabled=true;
+  try{const del=async(c,docs)=>{for(const [i,d] of docs.entries()){st.textContent=`Удаляем: ${c} ${i+1} из ${docs.length}`;await delDoc(c+'/'+d.id,'admin')}};
+   await delDoc('/pack/main','admin').catch(()=>{});
+   await del('/regs',await listDocs('/regs','admin'));await del('/names',await listDocs('/names','admin'));
+   await del('/general',await listDocs('/general','admin'));await del('/msgs/wall/m',await listDocs('/msgs/wall/m','admin'));
+   store.set('bb-env',null);G.list=[];G.last=0;W.list=[];W.last=0;st.textContent='Готово, всё чисто.';toast('Все данные удалены');await loadPublic();drawGen();drawWall();start();adminPanel()}
+  catch(e){b.disabled=false;netErr(e)}};
  $('#aOut').onclick=()=>{store.set('bb-auth-admin',null);A.admin=null;$('#admin').hidden=true;drawGen()};
 }
 async function draw(){
